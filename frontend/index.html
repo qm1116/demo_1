@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiMo 智能花艺顾问</title>
+    <!-- 引入 Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- 引入 Axios -->
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <!-- 引入 Element Plus UI 组件库 (用于好看的弹窗和加载效果) -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/element-plus"></script>
+
+    <style>
+        :root {
+            --primary-color: #ff4757;
+            --bg-color: #f1f2f6;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2f3542;
+        }
+
+        .app-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* 头部区域 */
+        .header {
+            text-align: center;
+            padding: 40px 0;
+            background: white;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .header h1 {
+            color: var(--primary-color);
+            margin: 0;
+            font-size: 28px;
+        }
+
+        .header p {
+            color: #747d8c;
+            margin-top: 10px;
+        }
+
+        /* 输入区域 */
+        .input-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 40px;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px 20px;
+            border-radius: 12px;
+            border: 1px solid #dfe4ea;
+            font-size: 16px;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary-color);
+        }
+
+        button {
+            padding: 0 30px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #ff6b81;
+        }
+
+        button:disabled {
+            background-color: #ff9ff3;
+            cursor: not-allowed;
+        }
+
+        /* 花束列表 */
+        .flower-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .flower-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .flower-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .flower-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .flower-info {
+            padding: 15px;
+        }
+
+        .flower-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0 0 10px 0;
+            color: #2f3542;
+        }
+
+        .flower-desc {
+            font-size: 14px;
+            color: #747d8c;
+            line-height: 1.5;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #ffeaa7;
+            color: #d35400;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <!-- 1. 头部 -->
+            <header class="header">
+                <h1>🤖 MiMo 智能花艺顾问</h1>
+                <p>告诉我你想表达的心意，AI 为你定制专属花束</p>
+            </header>
+
+            <!-- 2. 输入区域 (你之前缺失的部分) -->
+            <div class="input-section">
+                <input 
+                    type="text" 
+                    v-model="userInput" 
+                    placeholder="例如：送给刚升职的女同事，想要清新一点的风格..." 
+                    @keyup.enter="getRecommendation"
+                >
+                <button @click="getRecommendation" :disabled="loading">
+                    {{ loading ? 'AI思考中...' : '获取推荐' }}
+                </button>
+            </div>
+
+            <!-- 3. 花束展示区域 -->
+            <div class="flower-grid">
+                <div class="flower-card" v-for="(flower, index) in flowers" :key="index">
+                    <!-- 图片 -->
+                    <img :src="flower.image" class="flower-img" alt="flower.name">
+                    
+                    <div class="flower-info">
+                        <!-- 推荐理由标签 -->
+                        <span class="tag">{{ flower.reason }}</span>
+                        <!-- 花名 -->
+                        <h3 class="flower-title">{{ flower.name }}</h3>
+                        <!-- 花语/描述 -->
+                        <p class="flower-desc">{{ flower.description }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        const { ElMessage } = ElementPlus;
+
+        createApp({
+            setup() {
+                const userInput = ref('');
+                const loading = ref(false);
+                
+                // 初始花束数据（包含高质量 Unsplash 图片）
+                const flowers = ref([
+                    {
+                        name: "粉红雪山玫瑰",
+                        reason: "初恋感",
+                        description: "如同清晨的第一缕阳光，温柔而不张扬，适合初次约会。",
+                        image: "https://ts2.tc.mm.bing.net/th/id/OIP-C.k7AZ_K6X9kTc6zh7T63C3gHaE4?cb=thfvnext&rs=1&pid=ImgDetMain&o=7&rm=3"
+                    },
+                    {
+                        name: "向日葵与洋桔梗",
+                        reason: "积极向上",
+                        description: "充满活力的搭配，寓意前程似锦，非常适合祝贺升职或毕业。",
+                        image: "https://ts2.tc.mm.bing.net/th/id/OIP-C.k7AZ_K6X9kTc6zh7T63C3gHaE4?cb=thfvnext&rs=1&pid=ImgDetMain&o=7&rm=3"
+                    },
+                    {
+                        name: "白色郁金香",
+                        reason: "纯洁高贵",
+                        description: "简约而不简单，代表纯情与高雅，适合送给气质优雅的长辈或导师。",
+                        image: "https://images.unsplash.com/photo-1520763185298-1b434c919102?w=500&q=80"
+                    }
+                ]);
+
+                // 调用后端 API
+                const getRecommendation = async () => {
+                    if (!userInput.value) {
+                        ElMessage.warning('请先告诉我您的需求哦！');
+                        return;
+                    }
+
+                    loading.value = true;
+                    try {
+                        // 这里对应你后端写的 POST /recommend 接口
+                        const response = await axios.post('http://127.0.0.1:8000/recommend', {
+                            user_request: userInput.value
+                        });
+
+                        // 假设后端返回了新的花束列表，我们更新前端
+                        // 如果后端暂时没写好，这里会先用上面的默认数据演示
+                        if(response.data && response.data.length > 0) {
+                            flowers.value = response.data;
+                            ElMessage.success('AI 推荐已更新！');
+                        } else {
+                            ElMessage.info('AI 正在学习中，先看看这些精选花束吧');
+                        }
+                    } catch (error) {
+                        console.error(error);
+                        ElMessage.error('连接 AI 失败，请检查后端是否启动');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                return {
+                    userInput,
+                    flowers,
+                    loading,
+                    getRecommendation
+                };
+            }
+        }).use(ElementPlus).mount('#app');
+    </script>
+</body>
+</html>
