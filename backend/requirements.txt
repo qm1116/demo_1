@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-sqlalchemy
-pydantic
-python-multipart
-
-# 稍后我们会加入 mimolive (假设的SDK) 或其他 http 请求库
