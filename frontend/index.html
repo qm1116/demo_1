@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>花语助手</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/element-plus"></script>
+
+    <style>
+        :root {
+            --primary-color: #ff4757;
+            --bg-color: #f1f2f6;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2f3542;
+        }
+
+        .app-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 40px 0;
+            background: white;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .header h1 {
+            color: var(--primary-color);
+            margin: 0;
+            font-size: 28px;
+        }
+
+        .header p {
+            color: #747d8c;
+            margin-top: 10px;
+        }
+
+        .input-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px 20px;
+            border-radius: 12px;
+            border: 1px solid #dfe4ea;
+            font-size: 16px;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary-color);
+        }
+
+        button {
+            padding: 0 30px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #ff6b81;
+        }
+
+        button:disabled {
+            background-color: #ff9ff3;
+            cursor: not-allowed;
+        }
+
+        /* 回复气泡 */
+        .reply-bubble {
+            background: white;
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            font-size: 15px;
+            line-height: 1.6;
+            color: #2f3542;
+        }
+
+        /* 花束列表 */
+        .flower-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .flower-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .flower-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .flower-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .flower-info {
+            padding: 15px;
+        }
+
+        .flower-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0 0 6px 0;
+            color: #2f3542;
+        }
+
+        .flower-price {
+            font-size: 16px;
+            color: var(--primary-color);
+            font-weight: bold;
+            margin: 0 0 8px 0;
+        }
+
+        .flower-desc {
+            font-size: 14px;
+            color: #747d8c;
+            line-height: 1.5;
+            margin: 0 0 10px 0;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #ffeaa7;
+            color: #d35400;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .blessing {
+            font-size: 13px;
+            color: #e17055;
+            font-style: italic;
+            border-top: 1px dashed #dfe4ea;
+            padding-top: 10px;
+            margin-top: 8px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #a4b0be;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <header class="header">
+                <h1>花语助手</h1>
+                <p>告诉我你的心意，为你推荐合适的花束</p>
+            </header>
+
+            <div class="input-section">
+                <input
+                    type="text"
+                    v-model="userInput"
+                    placeholder="例如：送给刚升职的女同事，想要清新一点的风格..."
+                    @keyup.enter="getRecommendation"
+                >
+                <button @click="getRecommendation" :disabled="loading">
+                    {{ loading ? '匹配中...' : '获取推荐' }}
+                </button>
+            </div>
+
+            <!-- 回复气泡 -->
+            <div v-if="reply" class="reply-bubble">
+                {{ reply }}
+            </div>
+
+            <!-- 花束推荐卡片 -->
+            <div v-if="recommendations.length > 0" class="flower-grid">
+                <div class="flower-card" v-for="rec in recommendations" :key="rec.id">
+                    <img :src="rec.flower.image_url" class="flower-img" :alt="rec.flower.name">
+                    <div class="flower-info">
+                        <span class="tag">{{ rec.reason }}</span>
+                        <h3 class="flower-title">{{ rec.flower.name }}</h3>
+                        <p class="flower-price">¥{{ rec.flower.price }}</p>
+                        <p class="flower-desc">{{ rec.flower.description }}</p>
+                        <div class="blessing">{{ rec.blessing }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 空状态 -->
+            <div v-if="!reply && !loading" class="empty-state">
+                <div class="icon">💐</div>
+                <p>输入你的需求，为你智能匹配花束</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        const { ElMessage } = ElementPlus;
+
+        createApp({
+            setup() {
+                const userInput = ref('');
+                const loading = ref(false);
+                const reply = ref('');
+                const recommendations = ref([]);
+
+                const getRecommendation = async () => {
+                    if (!userInput.value.trim()) {
+                        ElMessage.warning('请先告诉我您的需求哦！');
+                        return;
+                    }
+
+                    loading.value = true;
+                    reply.value = '';
+                    recommendations.value = [];
+
+                    try {
+                        const response = await axios.post('http://127.0.0.1:8000/recommend', {
+                            user_request: userInput.value
+                        });
+
+                        reply.value = response.data.reply;
+                        recommendations.value = response.data.recommendations || [];
+
+                        if (recommendations.value.length === 0) {
+                            ElMessage.info('暂无匹配的花束，换个关键词试试~');
+                        }
+                    } catch (error) {
+                        console.error(error);
+                        ElMessage.error('请求失败，请检查后端是否启动');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                return {
+                    userInput,
+                    loading,
+                    reply,
+                    recommendations,
+                    getRecommendation
+                };
+            }
+        }).use(ElementPlus).mount('#app');
+    </script>
+</body>
+</html>
